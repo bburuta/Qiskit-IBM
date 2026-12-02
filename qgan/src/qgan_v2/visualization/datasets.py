@@ -61,7 +61,12 @@ def show_dataset_samples(preset, n_qubits, *, save_png=False, figure_dir=None):
 
         fig.tight_layout()
         if save_png:
-            fig.savefig(output_dir / f"{preset}_q{count}.png", dpi=300, bbox_inches="tight")
+            fig.savefig(
+                output_dir / f"{preset}_q{count}.png",
+                dpi=300,
+                bbox_inches="tight",
+                transparent=True,
+            )
         plt.show()
         figures.append(fig)
         if preset == "base":

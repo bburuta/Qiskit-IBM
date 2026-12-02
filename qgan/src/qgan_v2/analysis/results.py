@@ -1237,7 +1237,12 @@ def save_figure(
     for extension in formats:
         extension = str(extension).lstrip(".")
         path = output_dir / f"{stem}.{extension}"
-        fig.savefig(path, dpi=dpi, bbox_inches="tight")
+        fig.savefig(
+            path,
+            dpi=dpi,
+            bbox_inches="tight",
+            transparent=extension.lower() == "png",
+        )
         saved.append(path)
     return saved
 

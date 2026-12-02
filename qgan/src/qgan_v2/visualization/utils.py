@@ -138,6 +138,26 @@ def assign_gen_params(ran_gen_circuit, gen_params, random_params):
 _GENERATOR_PARAMETER_SETS = ('initial', 'last', 'best')
 
 
+def _amplitude_probabilities_to_pixels(probabilities, intensity_power):
+    """Recover relative pixel intensities from amplitude probabilities.
+
+    Amplitude encoding discards an image's absolute scale when it normalizes
+    ``pixels ** intensity_power`` into a probability distribution.  The scale
+    cannot be recovered, so use the conventional image scale in which the
+    brightest reconstructed pixel is 1.
+    """
+    probabilities = np.asarray(probabilities, dtype=float)
+    maximum = float(np.max(probabilities)) if probabilities.size else 0.0
+    if maximum <= 0:
+        return np.zeros_like(probabilities)
+
+    relative_weights = np.clip(probabilities / maximum, 0.0, 1.0)
+    intensity_power = float(intensity_power)
+    if intensity_power > 0:
+        relative_weights = relative_weights ** (1.0 / intensity_power)
+    return relative_weights
+
+
 def _selected_gen_params(params, parameter_sets):
     available = {
         name.lower(): values
@@ -163,7 +183,10 @@ def _target_output(run):
         dtype=float,
     )
     if encoding == 'amplitude':
-        target = target.reshape(run['X'].shape[1:3])
+        target = _amplitude_probabilities_to_pixels(
+            target,
+            run['config']['encoding']['contrast'],
+        ).reshape(run['X'].shape[1:3])
     return target
 
 
@@ -195,7 +218,10 @@ def _generated_output(
         dtype=float,
     )
     if encoding == 'amplitude':
-        generated = generated.reshape(run['X'].shape[1:3])
+        generated = _amplitude_probabilities_to_pixels(
+            generated,
+            run['config']['encoding']['contrast'],
+        ).reshape(run['X'].shape[1:3])
     return generated
 
 
@@ -255,9 +281,11 @@ def _plot_output_panels(run, outputs, target, titles, figsize=None):
     fig, axes = plt.subplots(1, len(panels), figsize=figsize)
     axes = np.atleast_1d(axes)
     if target.ndim == 2:
+        fig.patch.set_facecolor('none')
         vmin = float(min(np.min(values) for values in panels))
         vmax = float(max(np.max(values) for values in panels))
         for ax, values, title in zip(axes, panels, titles):
+            ax.set_facecolor('none')
             ax.imshow(values, cmap='gray', vmin=vmin, vmax=vmax)
             ax.axis('off')
             ax.set_title(title)
@@ -293,7 +321,12 @@ def _save_output_figure(fig, save_path):
         return
     save_path = Path(save_path)
     save_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(save_path, dpi=300, bbox_inches='tight')
+    fig.savefig(
+        save_path,
+        dpi=300,
+        bbox_inches='tight',
+        transparent=save_path.suffix.lower() == '.png',
+    )
 
 
 #- Circuits visualization -#

@@ -2327,6 +2327,7 @@ class ResultsAnalysis:
         filters: dict[str, Any] | None = None,
         baseline: float = 0,
         treatment: float = 1,
+        n_qubits: int | Sequence[int] | None = (4, 8, 16),
     ):
         import matplotlib.pyplot as plt
 
@@ -2342,6 +2343,8 @@ class ResultsAnalysis:
             },
             filters,
         )
+        if n_qubits is not None:
+            filters["n_qubits"] = n_qubits
         fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
         for ax, metric_name, title in (
             (axes[0], "best_eval", "Change in Best Evaluation Score"),
@@ -2415,26 +2418,34 @@ class ResultsAnalysis:
         line_by: str,
         title: str,
         stem: str,
+        include_volatility: bool = False,
     ):
         import matplotlib.pyplot as plt
 
-        fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
-        plot_metric_by_numeric_field(
-            runs,
-            x_field="n_qubits",
-            metric_name="best_eval",
-            line_by=line_by,
-            ax=axes[0],
-        )
-        axes[0].set_title("Best Evaluation Score by Number of Qubits")
-        plot_metric_by_numeric_field(
-            runs,
-            x_field="n_qubits",
-            metric_name="average_best_so_far_eval",
-            line_by=line_by,
-            ax=axes[1],
-        )
-        axes[1].set_title("Average Best Evaluation So Far by Number of Qubits")
+        metrics = [
+            ("best_eval", "Best Evaluation Score by Number of Qubits"),
+            (
+                "average_best_so_far_eval",
+                "Average Best Evaluation So Far by Number of Qubits",
+            ),
+        ]
+        if include_volatility:
+            metrics.append(
+                (
+                    "evaluation_step_volatility",
+                    "Evaluation-Step Volatility by Number of Qubits",
+                )
+            )
+        fig, axes = plt.subplots(1, len(metrics), figsize=(6 * len(metrics), 4.5))
+        for ax, (metric_name, metric_title) in zip(axes, metrics):
+            plot_metric_by_numeric_field(
+                runs,
+                x_field="n_qubits",
+                metric_name=metric_name,
+                line_by=line_by,
+                ax=ax,
+            )
+            ax.set_title(metric_title)
         fig.suptitle(title)
         self._finish(fig, stem)
         return fig, axes
@@ -2627,8 +2638,9 @@ class ResultsAnalysis:
         self._scaling_best_results(
             runs,
             line_by="randomness",
-            title="Performance Scaling Across Qubit Counts by Input Randomness",
+            title="Performance and Stability Scaling Across Qubit Counts by Input Randomness",
             stem="06i_randomness_scaling_best_results",
+            include_volatility=True,
         )
         return runs
 

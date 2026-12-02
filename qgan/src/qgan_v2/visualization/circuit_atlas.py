@@ -30,6 +30,9 @@ from qgan_v2.models.qnn import compose_circuits
 from qgan_v2.visualization.utils import plot_basis_probabilities
 
 
+_TRANSPARENT_CIRCUIT_STYLE = {"backgroundcolor": "none"}
+
+
 class CircuitAtlas:
     """Create representative circuits and optionally export their diagrams.
 
@@ -160,7 +163,7 @@ class CircuitAtlas:
             if preset == "ang" and circuit_type:
                 description = "one RY rotation per qubit (angle preset)"
             display(Markdown(f"**Type {circuit_type}: {description}**"))
-            fig = circuit.draw(output="mpl")
+            fig = circuit.draw(output="mpl", style=_TRANSPARENT_CIRCUIT_STYLE)
             self._display_preparation_figure(
                 fig, preset, f"random_type_{circuit_type}", save_figures
             )
@@ -201,7 +204,7 @@ class CircuitAtlas:
             self._display_preparation_figure(fig, preset, "images", save_figures)
 
         display_circuit = circuit.decompose() if preset == "amp" else circuit
-        fig = display_circuit.draw(output="mpl")
+        fig = display_circuit.draw(output="mpl", style=_TRANSPARENT_CIRCUIT_STYLE)
         fig.suptitle("Target circuit" if preset == "base" else "Real circuit for sample 0")
         fig.subplots_adjust(top=0.82)
         self._display_preparation_figure(fig, preset, "circuit", save_figures)
@@ -222,7 +225,7 @@ class CircuitAtlas:
             if save_figures:
                 self.figure_dir.mkdir(parents=True, exist_ok=True)
                 fig.savefig(self.figure_dir / f"data_preparation_{preset}_{slug}.png",
-                            dpi=300, bbox_inches="tight")
+                            dpi=300, bbox_inches="tight", transparent=True)
             display(fig)
         finally:
             plt.close(fig)
@@ -368,13 +371,13 @@ class CircuitAtlas:
             display_circuit = (
                 circuit.decompose() if preset == "amp" and slug == "real" else circuit
             )
-            fig = display_circuit.draw(output="mpl")
+            fig = display_circuit.draw(output="mpl", style=_TRANSPARENT_CIRCUIT_STYLE)
             try:
                 fig.suptitle(f"{implementation} / {preset}: {label}", fontsize=12)
                 fig.subplots_adjust(top=0.82)
                 if save_figures:
                     path = self.figure_dir / f"{implementation}_{preset}_{slug}.png"
-                    fig.savefig(path, dpi=300, bbox_inches="tight")
+                    fig.savefig(path, dpi=300, bbox_inches="tight", transparent=True)
                     saved_paths.append(path)
                 display(fig)
             finally:
