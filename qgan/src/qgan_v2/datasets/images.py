@@ -8,6 +8,16 @@ def image_to_angles(image):
     """Map pixel intensities in [0, 1] to RY angles in [0, π]."""
     return np.pi * image
 
+
+# Decode pixels from Z expectations: RY(pi * pixel) gives Z = cos(pi * pixel)
+def z_expectations_to_pixels(values):
+    import torch
+
+    if torch.is_tensor(values):
+        return torch.acos(values.clamp(-1, 1)) / torch.pi
+    return np.arccos(np.clip(values, -1, 1)) / np.pi
+
+
 #- Generated image datasets -#
 
 # Apply curve to normalized gradient

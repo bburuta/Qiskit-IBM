@@ -4,7 +4,8 @@ pytest.importorskip("torch")
 pytest.importorskip("qiskit")
 
 import numpy as np
-from qiskit.quantum_info import Statevector
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Operator, Statevector
 
 from qgan_v2.circuits.encoding import (
     create_randomizer_circuit,
@@ -27,12 +28,25 @@ def test_amp_randomizer_mode_1_uses_one_ry_parameter_per_qubit():
     assert circuit.count_ops()["ry"] == 3
 
 
-def test_amp_randomizer_mode_2_uses_efficient_su2_with_two_repetitions():
+@pytest.mark.parametrize("seed", [0, 7])
+def test_amp_randomizer_mode_2_uses_efficient_su2_with_two_repetitions(seed):
     circuit = generate_amp_randomizer(3, 2, randomness=0.1, seed=0)
 
-    assert circuit.num_parameters > 3
-    assert circuit.count_ops()["ry"] > 0
-    assert circuit.count_ops()["rz"] > 0
+    # Three RY/RZ layers separated by two reverse-linear entangling layers.
+    # Check the full unitary so decomposition and global phase do not matter.
+    assert circuit.num_parameters == 18
+    values = np.random.default_rng(seed).uniform(-np.pi, np.pi, 18)
+    expected = QuantumCircuit(3)
+    for layer in range(3):
+        for qubit in range(3):
+            expected.ry(values[6 * layer + qubit], qubit)
+        for qubit in range(3):
+            expected.rz(values[6 * layer + 3 + qubit], qubit)
+        if layer < 2:
+            expected.cx(1, 2)
+            expected.cx(0, 1)
+
+    assert Operator(circuit.assign_parameters(values)).equiv(Operator(expected))
 
 
 def test_amp_randomizer_mode_3_prepares_fixed_random_statevector():

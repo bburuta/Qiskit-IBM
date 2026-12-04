@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from torch.func import functional_call
 from qiskit_machine_learning.connectors import TorchConnector
 
+from qgan_v2.datasets.images import z_expectations_to_pixels
 from qgan_v2.execution.backend import create_backends
 from qgan_v2.models.qnn import (
     get_composed_circuits,
@@ -166,7 +167,14 @@ class JoinedDiscriminator(torch.nn.Module):
 
 
 
-#- Amplitude evaluation backend -#
+#- Evaluation backends -#
+
+# Angle evaluation with decoded pixel intensities
+class AngleEvalBackend(RealDiscriminatorAngle):
+    def forward(self, random_input, weights):
+        expectations = super().forward(random_input, weights)
+        return z_expectations_to_pixels(expectations.to(weights))
+
 
 # Amplitude evaluation with backend.run and SaveProbabilities
 class AmpEvalBackend(torch.nn.Module):
@@ -205,14 +213,6 @@ class AmpEvalBackend(torch.nn.Module):
                 for j in range(batch_size)
             ]
             result = self.eval_backend.run(bound_circuits).result()
-            probs = torch.stack([
-                torch.as_tensor(
-                    result.data(j)['probabilities'],
-                    dtype=weights.dtype,
-                    device=weights.device,
-                )
-                for j in range(batch_size)
-            ])
 
         else:
             parameter_binds = {
@@ -223,13 +223,16 @@ class AmpEvalBackend(torch.nn.Module):
             # Get exact probability distribution
             job = self.eval_backend.run([self.gen_eval_circuit], parameter_binds=[parameter_binds])
             result = job.result()
-            probs = result.data(0)['probabilities']
-            probs = torch.as_tensor(probs, dtype=weights.dtype, device=weights.device)
 
-            if probs.dim() == 1:
-                probs = probs.reshape(1, -1)
-
-        return probs
+        # Collect one probability distribution per sample in either binding mode
+        return torch.stack([
+            torch.as_tensor(
+                result.data(index)['probabilities'],
+                dtype=weights.dtype,
+                device=weights.device,
+            )
+            for index in range(batch_size)
+        ])
 
 
 
@@ -238,7 +241,7 @@ class AmpEvalBackend(torch.nn.Module):
 # Create evaluation generator torch model
 def generate_eval_g(encoding, gen_eval_model, eval_backend, config):
     if encoding == 'angle':
-        eval_g = RealDiscriminatorAngle(gen_eval_model)
+        eval_g = AngleEvalBackend(gen_eval_model)
     elif encoding in ['direct_circuit', 'amplitude']:
         bind_before_run = (config["experiment"]["execution_type"] == "noiseless" and config["backend"]["simulator"]["device"] == "GPU")
         eval_g = AmpEvalBackend(gen_eval_model, eval_backend, bind_before_run=bind_before_run)

@@ -81,7 +81,7 @@ class RuntimePackedImplementation(QGANImplementation):
         real_output, fake_output, real_gradients, fake_gradients = state.model_d(
             real_inputs,
             random_inputs,
-            state.model_g.weight_values,
+            state.model_g.weight,
         )
         real_labels = torch.ones_like(real_output)
         fake_labels = -torch.ones_like(fake_output)
@@ -115,7 +115,7 @@ class RuntimePackedImplementation(QGANImplementation):
         )
         output, circuit_gradients = state.model_g(
             random_inputs,
-            state.model_d.weight_values,
+            state.model_d.weight,
         )
         labels = torch.ones_like(output)
         loss = self.loss(output, labels)

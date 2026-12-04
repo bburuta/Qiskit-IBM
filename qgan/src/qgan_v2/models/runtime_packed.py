@@ -17,17 +17,16 @@ from qgan_v2.models.qml_torch2 import generate_eval_g, generate_eval_model
 from qgan_v2.models.qnn import compose_circuits, get_observables
 
 
-# Convert Torch inputs to NumPy values for Qiskit primitives
+# Convert inputs to double-precision NumPy values for Qiskit
 def to_numpy(values):
     if torch.is_tensor(values):
-        return values.detach().cpu().numpy()
-    return np.asarray(values)
+        values = values.detach().cpu().numpy()
+    return np.asarray(values, dtype=float)
 
 
-# Create NumPy values and a CPU Torch parameter sharing the same memory
+# Create trainable weights
 def new_weight(size):
-    values = np.zeros(size, dtype=float)
-    return values, torch.nn.Parameter(torch.from_numpy(values))
+    return torch.nn.Parameter(torch.zeros(size, dtype=torch.float64))
 
 
 #- Torch models -#
@@ -40,14 +39,14 @@ class Generator(torch.nn.Module):
         self.estimator = estimator
         self.gradient = gradient
         self.gen_job = gen_job
-        self.weight_values, self.weight = new_weight(len(gen_job["gen_params"]))
+        self.weight = new_weight(len(gen_job["gen_params"]))
 
     # Return generator outputs and circuit gradients
     def forward(self, random_inputs, disc_values):
         parameter_rows = parameter_values(
             self.gen_job,
             disc_values=to_numpy(disc_values),
-            gen_values=self.weight_values,
+            gen_values=to_numpy(self.weight),
             input_values=to_numpy(random_inputs),
         )
         values = packed_values(self.estimator, self.gen_job, parameter_rows)
@@ -84,7 +83,7 @@ class SeparateDiscriminator(torch.nn.Module):
         self.real_disc_job = real_disc_job
         self.discriminator = discriminator
         self.real_circuits = real_circuits
-        self.weight_values, self.weight = new_weight(len(fake_disc_job["disc_params"]))
+        self.weight = new_weight(len(fake_disc_job["disc_params"]))
 
     # Number of fixed real circuits available
     @property
@@ -97,7 +96,7 @@ class SeparateDiscriminator(torch.nn.Module):
             real_disc_job = self.real_disc_job
             parameter_rows = parameter_values(
                 real_disc_job,
-                disc_values=self.weight_values,
+                disc_values=to_numpy(self.weight),
                 input_values=real_inputs,
             )
         else:
@@ -109,7 +108,7 @@ class SeparateDiscriminator(torch.nn.Module):
             )
             parameter_rows = parameter_values(
                 real_disc_job,
-                disc_values=self.weight_values,
+                disc_values=to_numpy(self.weight),
             )
 
         values = packed_values(self.estimator, real_disc_job, parameter_rows)
@@ -125,7 +124,7 @@ class SeparateDiscriminator(torch.nn.Module):
     def fake(self, random_inputs, gen_values):
         parameter_rows = parameter_values(
             self.fake_disc_job,
-            disc_values=self.weight_values,
+            disc_values=to_numpy(self.weight),
             gen_values=gen_values,
             input_values=random_inputs,
         )
@@ -158,7 +157,7 @@ class DirectJoinedDiscriminator(torch.nn.Module):
         self.estimator = estimator
         self.gradient = gradient
         self.disc_jobs = disc_jobs
-        self.weight_values, self.weight = new_weight(len(disc_jobs[0]["disc_params"]))
+        self.weight = new_weight(len(disc_jobs[0]["disc_params"]))
 
     # Number of joined real circuit jobs available
     @property
@@ -171,7 +170,7 @@ class DirectJoinedDiscriminator(torch.nn.Module):
         disc_job = self.disc_jobs[real_index]
         parameter_rows = parameter_values(
             disc_job,
-            disc_values=self.weight_values,
+            disc_values=to_numpy(self.weight),
             gen_values=to_numpy(gen_values),
             input_values=to_numpy(random_inputs),
         )
@@ -196,7 +195,7 @@ class AngleJoinedDiscriminator(torch.nn.Module):
         self.gradient = gradient
         self.disc_job = disc_job
         self.half_batch = disc_job["batch_size"] // 2
-        self.weight_values, self.weight = new_weight(len(disc_job["disc_params"]))
+        self.weight = new_weight(len(disc_job["disc_params"]))
 
     # Execute joined angle branches and split their outputs and gradients
     def forward(self, real_inputs, random_inputs, gen_values):
@@ -206,7 +205,7 @@ class AngleJoinedDiscriminator(torch.nn.Module):
         ]
         parameter_rows = parameter_values(
             self.disc_job,
-            disc_values=self.weight_values,
+            disc_values=to_numpy(self.weight),
             gen_values=to_numpy(gen_values),
             input_values=input_values,
         )

@@ -336,6 +336,7 @@ def test_qubit_comparison_colors_do_not_shift_when_q16_is_missing():
 
 def test_multi_setting_dynamics_plot_keeps_losses_and_evaluation():
     pytest.importorskip("matplotlib")
+    import matplotlib.pyplot as plt
     first = make_result("first", epochs=3)
     second = make_result("second", epochs=3)
     first.metadata["gradient_method"] = "PSR"
@@ -347,17 +348,19 @@ def test_multi_setting_dynamics_plot_keeps_losses_and_evaluation():
         [first, second], compare_by="gradient_method"
     )
 
-    assert len(axes) == 2
-    assert axes[0].get_ylabel() == "Adversarial loss"
-    assert axes[1].get_ylabel() == "Evaluation score"
-    assert {line.get_label() for line in axes[0].lines if not line.get_label().startswith("_")} == {
-        "PSR — generator",
-        "PSR — discriminator",
-        "SPSA — generator",
-        "SPSA — discriminator",
-    }
-    assert {line.get_label() for line in axes[1].lines if not line.get_label().startswith("_")} == {
-        "PSR",
-        "SPSA",
-    }
-    figure.clear()
+    try:
+        assert len(axes) == 2
+        assert axes[0].get_ylabel() == "Adversarial loss"
+        assert axes[1].get_ylabel() == "Evaluation score"
+        assert {line.get_label() for line in axes[0].lines if not line.get_label().startswith("_")} == {
+            "PSR — generator",
+            "PSR — discriminator",
+            "SPSA — generator",
+            "SPSA — discriminator",
+        }
+        assert {line.get_label() for line in axes[1].lines if not line.get_label().startswith("_")} == {
+            "PSR",
+            "SPSA",
+        }
+    finally:
+        plt.close(figure)

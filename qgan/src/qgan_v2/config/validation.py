@@ -394,10 +394,10 @@ def validate_implementation_combination(config):
                 "runtime_packed joined angle requires an even encoding.batch_size."
             )
 
-    # Packed trainable parameters share memory with NumPy CPU arrays.
+    # Packed models currently assign primitive gradients to CPU Torch tensors.
     if config["run"]["device"] != "CPU":
         raise ConfigValidationError(
-            "runtime_packed requires run.device=CPU for NumPy-backed parameters. "
+            "runtime_packed requires run.device=CPU for primitive gradient assignment. "
             "Use backend.simulator.device=GPU for Aer GPU execution."
         )
 

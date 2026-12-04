@@ -1,8 +1,8 @@
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import SparsePauliOp
 from qiskit_aer.library import SaveProbabilities
-from qiskit_algorithms.gradients import ReverseEstimatorGradient
-from qiskit_machine_learning.gradients import ParamShiftEstimatorGradient, SPSAEstimatorGradient
+from qiskit_algorithms.gradients import ParamShiftEstimatorGradient, ReverseEstimatorGradient
+from qiskit_machine_learning.gradients import SPSAEstimatorGradient
 from qiskit_machine_learning.neural_networks import EstimatorQNN
 
 
@@ -39,7 +39,7 @@ def get_composed_circuits(generator_circuit, discriminator_circuit, randomizer_c
 
 # Set up evaluation circuits for angle encoding
 def prepare_eval_circuit_ang(ran_gen_circuit):
-    ran_gen_circuit.measure_all()
+    # Read expectations without measurements, which would collapse the state
     return ran_gen_circuit
 
 
@@ -75,10 +75,9 @@ def get_observables(n_qubits):
     last_qubit = [("Z" + "I" * (n_qubits - 1), 1.0)]
     obs_train = SparsePauliOp.from_list(last_qubit)
 
+    # Read pixels in logical-qubit order
     obs_eval = [
-        SparsePauliOp.from_list([
-            ("I" * i + "Z" + "I" * (n_qubits - 1 - i), 1.0)
-        ])
+        SparsePauliOp.from_sparse_list([("Z", [i], 1.0)], num_qubits=n_qubits)
         for i in range(n_qubits)
     ]
 

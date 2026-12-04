@@ -108,6 +108,12 @@ ang-qml_torch-q3-noisy-PSR-aerCPU-rand0.1-seed0:noisy_dm_hw
 - `ang`: generated gradient image dataset with angle encoding.
 - `amp`: generated gradient image dataset with amplitude encoding.
 
+Angle encoding reads pixels row by row and applies `RY(pi * pixel[i])` to
+qubit `i`. Evaluation and plotting recover brightness with `arccos(Z) / pi`
+in the same pixel order, clipping Z to `[-1, 1]` before conversion.
+These pixels describe individual qubits, not their correlations.
+Recompute historical angle scores and images before comparing them with new runs.
+
 Prepared generated-gradient datasets are stored under `qgan/datasets/prepared/`. Missing generated-gradient datasets are created automatically when `dataset.reset` is true or the expected `.npz` file does not exist.
 
 ## Runtime And Backend Notes
@@ -128,7 +134,7 @@ layout can score placements using backend error estimates before using SABRE.
 
 `runtime_packed` supports the `base`, `ang`, and `amp` presets with `noisy`, `fake_real`, or `real` execution and `PSR` or `SPSA` gradients. Joined discriminator packing supports `base` with `batch_size: 1` and `ang` with an even batch size. Use separate packing for `amp`.
 
-`runtime_packed` requires `run.device: CPU` because its trainable parameters share memory with NumPy. Set `backend.simulator.device: GPU` to run supported Aer simulation on GPU independently.
+`runtime_packed` requires `run.device: CPU` for gradient updates. Circuits read current PyTorch weights as double-precision NumPy values. Set `backend.simulator.device: GPU` to use Aer GPU simulation independently.
 
 Execution modes:
 

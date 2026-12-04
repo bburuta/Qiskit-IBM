@@ -31,7 +31,7 @@ results = [
     "pandas",
 ]
 gpu = ["qiskit-aer-gpu-cu11"]
-dev = ["pytest"]
+dev = ["pytest==7.4.4"]
 
 [project.urls]
 Repository = "https://github.com/bburuta/Qiskit-IBM"

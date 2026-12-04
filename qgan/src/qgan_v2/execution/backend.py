@@ -104,6 +104,7 @@ def create_fake_real_backend():
 # Create noiseless backend
 def create_noiseless_backend(sim_options):
     backend = AerSimulator(**sim_options)
+    backend.options.shots = sim_options['shots']
     return backend
 
 
@@ -130,6 +131,7 @@ def create_noisy_backend(sim_options, real_backend_info, noisy_backend_mapping):
     else:
         raise ValueError(f"Unsupported noisy backend mapping: {noisy_backend_mapping}")
 
+    backend.options.shots = sim_options['shots']
     return backend
 
 
@@ -358,7 +360,7 @@ def create_backends(config, save_real_backend_info=True, save_backend_file=None)
     # Create eval backend
     sim_options = backend_dict['eval_backend_dict']
     eval_backend = create_noiseless_backend(sim_options)
-    eval_estimator = create_sim_estimator(eval_backend) # TODO eval backend only noiseless, amp with torch module without SamplerQNN
+    eval_estimator = create_sim_estimator(eval_backend)
     eval_pm = create_pm(eval_backend, config)
 
 

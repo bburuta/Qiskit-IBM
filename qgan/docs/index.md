@@ -5,6 +5,7 @@ This directory documents the active `qgan` project and its installable Python pa
 Start here:
 
 - [Installation](installation.md)
+- [Baseline Tests](testing.md)
 - [Quick Start](quickstart.md)
 - [Configuration](configuration.md)
 - [Results Analysis and Visualization](results-analysis.md)

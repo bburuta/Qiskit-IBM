@@ -122,13 +122,29 @@ def test_presets_use_training_encoders_and_native_target(backend, preset, implem
                                    if hasattr(p, 'name')) for q in item.qubits}
                 assert observed == gen_groups
     else:
-        # The first amplitude template encodes the linear gradient, not the base dataset.
-        preparation = QuantumCircuit(4)
-        preparation.append(result.logical_circuits[1].data[0].operation, range(4))
-        pixels = images.create_gradients(16)[0].flatten()
-        np.testing.assert_allclose(Statevector(preparation).data, np.sqrt(pixels / pixels.sum()), atol=1e-12)
+        # Undo the discriminator to inspect the complete encoded state. State
+        # preparation may consist of many gates rather than one instruction.
+        from qgan_v2.circuits.factory import generate_discriminator
+
+        template = result.logical_circuits[1]
+        preparation = template.assign_parameters({param: 0.0 for param in template.parameters})
+        discriminator = generate_discriminator(
+            4, provenance['config']['circuits']['discriminator'])
+        inverse = discriminator.assign_parameters(
+            {param: 0.0 for param in discriminator.parameters}).inverse()
+        sample_indices = [0, 1, 2, 3] if packed else [0]
+        for copy_index in range(len(sample_indices)):
+            preparation.compose(inverse, qubits=range(4 * copy_index, 4 * (copy_index + 1)), inplace=True)
+
+        dataset = images.create_gradients(16)
+        expected = np.array([1.0])
+        # Qiskit places the first copy on the least significant qubits.
+        for sample_index in reversed(sample_indices):
+            pixels = dataset[sample_index].flatten()
+            expected = np.kron(expected, np.sqrt(pixels / pixels.sum()))
+        assert Statevector(preparation).equiv(Statevector(expected), atol=1e-12)
         if packed:
-            assert result.records[1]['real_sample_indices'] == [0, 1, 2, 3]
+            assert result.records[1]['real_sample_indices'] == sample_indices
     target = snapshot['data']['target']
     for compiled in result.transpiled_circuits:
         for item in compiled.data:

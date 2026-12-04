@@ -47,6 +47,7 @@ qgan-v2 save-account
 More detailed documentation lives in `qgan/docs/`:
 
 - [Installation](docs/installation.md)
+- [Baseline Tests](docs/testing.md)
 - [Quick Start](docs/quickstart.md)
 - [Configuration](docs/configuration.md)
 - [Results Analysis and Visualization](docs/results-analysis.md)

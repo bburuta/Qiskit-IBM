@@ -15,7 +15,12 @@ from qgan_v2.visualization.hardware_layout import (
     plot_hardware_layout,
 )
 from qgan_v2.config.loader import load_run_config
-from qgan_v2.datasets.images import get_images_dataset, image_to_angles, show_images_dataset
+from qgan_v2.datasets.images import (
+    get_images_dataset,
+    image_to_angles,
+    show_images_dataset,
+    z_expectations_to_pixels,
+)
 from qgan_v2.execution.backend import (
     create_fake_real_backend,
     load_or_create_real_backend_info,
@@ -203,10 +208,11 @@ def _generated_output(
         ordered_values = np.concatenate((parameter_values, random_params))
         pub = (ran_gen_circuit, observables, ordered_values)
         estimator = estimator or StatevectorEstimator()
-        return np.asarray(
+        expectations = np.asarray(
             estimator.run([pub]).result()[0].data.evs,
             dtype=float,
-        ).reshape(run['X'].shape[1:3])
+        )
+        return z_expectations_to_pixels(expectations).reshape(run['X'].shape[1:3])
 
     generated_circuit = assign_gen_params(
         ran_gen_circuit,
@@ -282,11 +288,9 @@ def _plot_output_panels(run, outputs, target, titles, figsize=None):
     axes = np.atleast_1d(axes)
     if target.ndim == 2:
         fig.patch.set_facecolor('none')
-        vmin = float(min(np.min(values) for values in panels))
-        vmax = float(max(np.max(values) for values in panels))
         for ax, values, title in zip(axes, panels, titles):
             ax.set_facecolor('none')
-            ax.imshow(values, cmap='gray', vmin=vmin, vmax=vmax)
+            ax.imshow(values, cmap='gray', vmin=0, vmax=1)
             ax.axis('off')
             ax.set_title(title)
         return fig, axes
@@ -583,7 +587,7 @@ def show_generated_probabilities(run, visual_config):
     ]
 
     if encoding == 'angle':
-        real_circuit = real_circuit.assign_parameters(X[0].flatten())
+        real_circuit = real_circuit.assign_parameters(image_to_angles(X[0]).flatten())
 
     prob_dicts = [
         *[
@@ -612,7 +616,7 @@ def show_result_images(images, titles):
     axes = np.atleast_1d(axes)
 
     for ax, image, title in zip(axes, images, titles):
-        ax.imshow(image, cmap='gray')
+        ax.imshow(image, cmap='gray', vmin=0, vmax=1)
         ax.axis('off')
         ax.set_title(title)
 
